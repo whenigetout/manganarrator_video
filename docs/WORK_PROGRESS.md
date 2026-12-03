@@ -85,3 +85,9 @@ Check out GitHub `main`. Read this file, `AGENTS.md` and `SHARED_STORY_STUDIO.md
 - Delete uses a revision check and a recoverable marker. Normal read, write and listing routes treat the deleted project as unavailable. See `RUN_STORY_STUDIO.md` for recovery.
 - Added the Story Studio favicon to regular, preparation, Docker and Sites builds.
 - Verified 62 backend tests, regular and preparation Vite builds, Sites packaging, and import/readback plus timeline compilation for all episodes of the user's privately delivered manuscript. The manuscript is held outside this repository.
+
+## Hosted voice takes and clipboard
+
+- Manuscript copies the full canonical scene and current draft, including locked scenes. Copy controls also cover editable Story Studio text and visual prompts.
+- Shared Voices can record, preview and save a microphone take or upload audio for each spoken segment. The existing timeline places measured takes in script order. Generate speech is disabled pending a provider. Railway installs FFmpeg and FFprobe for take normalization and measurement.
+- Verified both Vite build modes, the Story Studio backend suite with WebM normalization and range playback, and a 390 px Chromium flow with a synthetic long scene, a simulated microphone, a separate character upload and persistence after reload. Railway deployment and physical mobile microphones remain unverified.

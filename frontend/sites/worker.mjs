@@ -25,14 +25,18 @@ export default {
         target.pathname = url.pathname;
         target.search = url.search;
         const headers = { Authorization: `Bearer ${env.STORY_SHARED_TOKEN}` };
-        const contentType = request.headers.get("content-type");
-        if (contentType) headers["Content-Type"] = contentType;
+        for (const name of ["content-type", "range", "if-range"]) {
+          const value = request.headers.get(name);
+          if (value) headers[name] = value;
+        }
         const upstream = await fetch(target, {
           method: request.method, headers, body: request.body, redirect: "error",
         });
         const responseHeaders = { "Cache-Control": "no-store" };
-        const type = upstream.headers.get("content-type");
-        if (type) responseHeaders["Content-Type"] = type;
+        for (const name of ["content-type", "accept-ranges", "content-range"]) {
+          const value = upstream.headers.get(name);
+          if (value) responseHeaders[name] = value;
+        }
         return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
       } catch {
         return Response.json({ detail: "Shared Story Studio is unavailable" }, { status: 502 });

@@ -1,5 +1,6 @@
 import io
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -86,6 +87,33 @@ class PreparationTests(unittest.TestCase):
             response = client.put(f"/video/story/projects/{draft['id']}", json=draft)
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.headers["cache-control"], "no-store")
+
+    def test_preparation_accepts_recorded_webm_as_a_measured_take(self):
+        recording = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-f", "lavfi",
+            "-i", "sine=frequency=440:duration=0.25", "-c:a", "libopus",
+            "-f", "webm", "pipe:1",
+        ])
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, STORY_STUDIO_ROOT=root
+        ), TestClient(create_app()) as client:
+            project = client.post("/video/story/import", json={
+                "format": "markdown", "content": DEMO.read_text(encoding="utf-8"),
+            }).json()
+            url = f"/video/story/projects/{project['id']}"
+            response = client.post(url + "/assets", data={
+                "kind": "audio", "revision": project["revision"], "segment_id": "line-one",
+            }, files={"file": ("recording.webm", recording, "audio/webm")})
+            self.assertEqual(response.status_code, 200, response.text)
+            project = response.json()["project"]
+            asset = response.json()["asset"]
+            segment = project["arcs"][0]["chapters"][0]["scenes"][0]["segments"][0]
+            self.assertEqual(segment["audio_asset_id"], asset["id"])
+            self.assertAlmostEqual(asset["duration"], 0.25, places=2)
+            playback = client.get(f"{url}/assets/{asset['id']}", headers={"Range": "bytes=0-11"})
+            self.assertEqual(playback.status_code, 206)
+            self.assertEqual(playback.headers["content-type"], "audio/wav")
+            self.assertTrue(playback.content.startswith(b"RIFF"))
 
     def test_shared_edits_revision_conflict_and_restart(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, STORY_STUDIO_ROOT=root):

@@ -177,7 +177,7 @@ class StoryStore:
             folder.mkdir(exist_ok=True)
             identifier_asset = "asset_" + uuid.uuid4().hex
             suffix = Path(upload.filename or "").suffix.lower()
-            allowed = {"audio": {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac"},
+            allowed = {"audio": {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".webm"},
                        "image": {".png", ".jpg", ".jpeg", ".webp"}}
             if kind not in allowed or suffix not in allowed[kind]:
                 raise ValueError("Unsupported media extension")

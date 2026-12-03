@@ -48,8 +48,9 @@ def install_shared_story(app):
             path=f"/video/story/{path}", query=request.url.query.encode("ascii")
         )
         headers = {"Authorization": f"Bearer {token}"}
-        if "content-type" in request.headers:
-            headers["Content-Type"] = request.headers["content-type"]
+        for name in ("content-type", "range", "if-range"):
+            if name in request.headers:
+                headers[name] = request.headers[name]
         client = httpx.AsyncClient(timeout=60, trust_env=False)
         try:
             outgoing = client.build_request(
@@ -66,8 +67,11 @@ def install_shared_story(app):
             await response.aclose()
             await client.aclose()
 
+        response_headers = {"Cache-Control": "no-store"}
+        for name in ("content-type", "accept-ranges", "content-range"):
+            if name in response.headers:
+                response_headers[name] = response.headers[name]
         return StreamingResponse(
             response.aiter_bytes(), status_code=response.status_code,
-            media_type=response.headers.get("content-type"),
-            headers={"Cache-Control": "no-store"}, background=BackgroundTask(close),
+            headers=response_headers, background=BackgroundTask(close),
         )

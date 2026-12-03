@@ -9,7 +9,7 @@ RUN npm run build:preparation
 
 FROM python:3.12-slim
 WORKDIR /studio
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements-preparation.txt ./
 COPY scripts/sync_contracts.py ./scripts/

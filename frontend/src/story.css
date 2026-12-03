@@ -742,3 +742,16 @@
 }
 
 .story-project-open { width: 100%; }
+
+.story-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.story-spoken-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

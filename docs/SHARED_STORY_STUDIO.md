@@ -4,7 +4,7 @@ GitHub `main` contains the UI, API and Sites adapter. The Windows build and the 
 
 ## Canonical preparation API
 
-On an always-on host with persistent private storage, install `requirements-preparation.txt` and run `python scripts/sync_contracts.py`. Configure:
+On an always-on host with persistent private storage, install `requirements-preparation.txt` and run `python scripts/sync_contracts.py`. Install FFmpeg and FFprobe for audio imports. The Railway Dockerfile already includes both. Configure:
 
 | Setting | Value |
 | --- | --- |
@@ -39,4 +39,6 @@ The Worker enforces the owner email and forwards project requests with the serve
 
 Create a project by pasting text, or import a structured manuscript. Add chapters and scenes, edit narration and visual prompts, and upload ChatGPT-generated images in Visuals. Shared authoring autosaves after a pause. Wait for **Saved** before switching away. On a stale revision, the server keeps the newer project and the editor retains the unsaved draft and offers a manuscript download. Reopen the project and reapply the edits you want to keep. Adding scenes preserves imported ones. Historical restores that would remove scenes are rejected. Manuscript JSON is portable and omits uploaded media bindings.
 
-The shared editor is for preparation. It does not call desktop FFmpeg. A pinned project-and-assets handoff from shared storage to the local renderer remains future work.
+In Manuscript, use **Copy canonical text** to copy the entire scene source. In Voices, record narration in the browser or upload one file per spoken segment. Preview a recording before choosing **Use recording**. Upload character audio or externally generated narration the same way. Browser recording requires HTTPS or localhost and microphone permission. **Generate speech** is disabled until a provider is connected.
+
+The preparation host measures takes with its own FFmpeg and FFprobe. MP4 rendering is available in the desktop local editor. A pinned project-and-assets handoff from shared storage to the local renderer remains future work.

@@ -98,8 +98,6 @@ def install_story_routes(app, store, *, production=False):
     def upload(project_id: str, file: UploadFile = File(...), kind: str = Form(...),
                revision: int = Form(...), segment_id: str | None = Form(default=None)):
         try:
-            if not production and kind != "image":
-                raise HTTPException(422, "Only image uploads are supported in preparation mode")
             result, asset = call(store.upload, project_id, file, kind, revision, segment_id)
             return {"project": result, "asset": asset}
         except HTTPException:

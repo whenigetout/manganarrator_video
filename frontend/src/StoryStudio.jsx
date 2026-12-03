@@ -17,6 +17,8 @@ import {
   Clock,
   CheckCircle2,
 } from "lucide-react";
+import { StoryCopyButton } from "./StoryCopyButton";
+import { StoryRecorder } from "./StoryRecorder";
 import "./story.css";
 
 const sections = [
@@ -96,6 +98,7 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
   const [jobs, setJobs] = useState([]),
     [job, setJob] = useState(null),
     [showDiff, setShowDiff] = useState(false);
+  const [recordingLine, setRecordingLine] = useState(null);
   const [resolution, setResolution] = useState("1280x720");
   const undo = useRef([]),
     generation = useRef(0);
@@ -107,6 +110,9 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
   const scene =
     chapter?.scenes.find((s) => s.id === sceneId) || chapter?.scenes[0];
   const assets = doc?.assets || [];
+  useEffect(() => {
+    setRecordingLine(null);
+  }, [doc?.id, scene?.id, scene?.locked, section]);
   const url = (path) => `${base}/video/story${path}`;
   async function request(path, options = {}) {
     const response = await fetch(url(path), {
@@ -312,7 +318,7 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
   }
   async function upload(file, kind, segmentId = null, shotId = null) {
     if (!file) return;
-    await act(async () => {
+    return act(async () => {
       const p = await save();
       const data = new FormData();
       data.append("file", file);
@@ -334,6 +340,7 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
           }),
         );
       } else accept(r.project);
+      return true;
     });
   }
   const media = (a) => url(`/projects/${doc.id}/assets/${a}`);
@@ -375,7 +382,6 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
     .flatMap((s) => s.segments)
     .filter((l) => l.kind !== "silence");
   const measured = spoken.filter((l) => l.audio_asset_id).length;
-  const [copiedShot, setCopiedShot] = useState(null);
   const speakerName = (line) => line.kind === "dialogue"
     ? doc.characters.find((character) => character.id === line.character_id)?.name || "Speaker"
     : line.kind === "narration" ? "Narration" : "Silence";
@@ -405,17 +411,27 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
         </div>
         <p className="story-overline">FROM PAGE TO PICTURE</p>
         <nav aria-label="Story sections">
-          {sections.filter((name) => name === "Library" || (doc && (!preparation || !["Voices", "Export"].includes(name)))).map((name, i) => (
-            <button
-              key={name}
-              className={section === name ? "active" : ""}
-              disabled={busy}
-              onClick={() => name === "Library" && doc ? act(closeProject) : setSection(name)}
-            >
-              <span>0{i + 1}</span>
-              {name}
-            </button>
-          ))}
+          {sections
+            .filter(
+              (name) =>
+                name === "Library" ||
+                (doc && (!preparation || name !== "Export")),
+            )
+            .map((name, i) => (
+              <button
+                key={name}
+                className={section === name ? "active" : ""}
+                disabled={busy}
+                onClick={() =>
+                  name === "Library" && doc
+                    ? act(closeProject)
+                    : setSection(name)
+                }
+              >
+                <span>0{i + 1}</span>
+                {name}
+              </button>
+            ))}
         </nav>
         <div className="story-nav-note">
           A story worth telling.
@@ -481,7 +497,7 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
               <span>{library.length} projects</span>
             </div>
             {preparation && (
-              <form className="story-line" onSubmit={createProject}>
+              <form onSubmit={createProject}>
                 <label>Project title
                   <input required value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
                 </label>
@@ -559,29 +575,104 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
               </label>
               {preparation && (
                 <>
-                  <label>Project name
-                    <input disabled={busy} value={doc.title} onChange={(e) => edit((p) => { p.title = e.target.value; })} />
-                  </label>
-                  <label>Chapter name
-                    <input disabled={busy} value={chapter.title} onChange={(e) => edit((p) => {
-                      p.arcs.flatMap((a) => a.chapters).find((c) => c.id === chapter.id).title = e.target.value;
-                    })} />
-                  </label>
-                  <button disabled={busy} onClick={() => {
-                    const next = { id: id("chapter"), title: `Chapter ${chapters.length + 1}`, scenes: [newScene("Scene 1")] };
-                    edit((p) => p.arcs.find((a) => a.chapters.some((c) => c.id === chapter.id)).chapters.push(next));
-                    setChapterId(next.id);
-                    setSceneId(next.scenes[0].id);
-                  }}>Add chapter</button>
-                  <button disabled={busy} onClick={() => {
-                    const next = newScene(`Scene ${chapter.scenes.length + 1}`);
-                    edit((p) => p.arcs.flatMap((a) => a.chapters).find((c) => c.id === chapter.id).scenes.push(next));
-                    setSceneId(next.id);
-                  }}>Add scene</button>
-                  <label>Scene name
-                    <input disabled={busy || scene.locked} value={scene.title} onChange={(e) => editScene((s) => { s.title = e.target.value; })} />
-                  </label>
-                  <button onClick={exportManuscript}>Export manuscript JSON</button>
+                  <div>
+                    <label>
+                      Project name
+                      <input
+                        disabled={busy}
+                        value={doc.title}
+                        onChange={(e) =>
+                          edit((p) => {
+                            p.title = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <StoryCopyButton
+                      text={doc.title}
+                      label="Copy project name"
+                    />
+                  </div>
+                  <div>
+                    <label>
+                      Chapter name
+                      <input
+                        disabled={busy}
+                        value={chapter.title}
+                        onChange={(e) =>
+                          edit((p) => {
+                            p.arcs
+                              .flatMap((a) => a.chapters)
+                              .find((c) => c.id === chapter.id).title =
+                              e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <StoryCopyButton
+                      text={chapter.title}
+                      label="Copy chapter name"
+                    />
+                  </div>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      const next = {
+                        id: id("chapter"),
+                        title: `Chapter ${chapters.length + 1}`,
+                        scenes: [newScene("Scene 1")],
+                      };
+                      edit((p) =>
+                        p.arcs
+                          .find((a) =>
+                            a.chapters.some((c) => c.id === chapter.id),
+                          )
+                          .chapters.push(next),
+                      );
+                      setChapterId(next.id);
+                      setSceneId(next.scenes[0].id);
+                    }}
+                  >
+                    Add chapter
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      const next = newScene(
+                        `Scene ${chapter.scenes.length + 1}`,
+                      );
+                      edit((p) =>
+                        p.arcs
+                          .flatMap((a) => a.chapters)
+                          .find((c) => c.id === chapter.id)
+                          .scenes.push(next),
+                      );
+                      setSceneId(next.id);
+                    }}
+                  >
+                    Add scene
+                  </button>
+                  <div>
+                    <label>
+                      Scene name
+                      <input
+                        disabled={busy || scene.locked}
+                        value={scene.title}
+                        onChange={(e) =>
+                          editScene((s) => {
+                            s.title = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <StoryCopyButton
+                      text={scene.title}
+                      label="Copy scene name"
+                    />
+                  </div>
+                  <button onClick={exportManuscript}>
+                    Export manuscript JSON
+                  </button>
                 </>
               )}
               <span className="story-badge">
@@ -627,6 +718,7 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                 {chapter?.scenes.map((s, i) => (
                   <button
                     key={s.id}
+                    disabled={busy}
                     className={s.id === scene?.id ? "active" : ""}
                     onClick={() => setSceneId(s.id)}
                   >
@@ -674,6 +766,10 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                           Canonical source{" "}
                           <span className="story-muted">Read only</span>
                         </h3>
+                        <StoryCopyButton
+                          text={scene.canonical_text}
+                          label="Copy canonical text"
+                        />
                         <pre className="story-source">
                           {scene.canonical_text ||
                             "No canonical text supplied."}
@@ -682,33 +778,53 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                       </div>
                       <div>
                         <h3>Production draft</h3>
-                        <fieldset disabled={busy || scene.locked}>
-                          {scene.segments.map((l) => (
-                            <div className="story-line" key={l.id}>
-                              <div>
-                                <span>{speakerName(l)}</span>
-                                <code>{l.id}</code>
-                              </div>
-                              {l.kind !== "silence" && doc.characters.length > 0 && (
-                                <label>
-                                  Speaker
-                                  <select aria-label={`Speaker ${l.id}`} value={l.character_id || ""}
-                                    onChange={(e) => {
-                                      const characterId = e.target.value;
-                                      editScene((s) => {
-                                        const line = s.segments.find((item) => item.id === l.id);
-                                        line.kind = characterId ? "dialogue" : "narration";
-                                        line.character_id = characterId || null;
-                                      });
-                                    }}>
-                                    <option value="">Narration</option>
-                                    {doc.characters.map((character) => (
-                                      <option key={character.id} value={character.id}>{character.name}</option>
-                                    ))}
-                                  </select>
-                                </label>
+                        <StoryCopyButton
+                          text={draftText}
+                          label="Copy production draft"
+                        />
+                        {scene.segments.map((l) => (
+                          <div className="story-line" key={l.id}>
+                            <div>
+                              <span>{speakerName(l)}</span>
+                              <code>{l.id}</code>
+                            </div>
+                            <fieldset disabled={busy || scene.locked}>
+                              {l.kind !== "silence" &&
+                                doc.characters.length > 0 && (
+                                  <label>
+                                    Speaker
+                                    <select
+                                      aria-label={`Speaker ${l.id}`}
+                                      value={l.character_id || ""}
+                                      onChange={(e) => {
+                                        const characterId = e.target.value;
+                                        editScene((s) => {
+                                          const line = s.segments.find(
+                                            (item) => item.id === l.id,
+                                          );
+                                          line.kind = characterId
+                                            ? "dialogue"
+                                            : "narration";
+                                          line.character_id =
+                                            characterId || null;
+                                        });
+                                      }}
+                                    >
+                                      <option value="">Narration</option>
+                                      {doc.characters.map((character) => (
+                                        <option
+                                          key={character.id}
+                                          value={character.id}
+                                        >
+                                          {character.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                )}
+                              {l.direction && (
+                                <p className="story-muted">{l.direction}</p>
                               )}
-                              {l.direction && <p className="story-muted">{l.direction}</p>}
                               {l.kind === "silence" ? (
                                 <label>
                                   Silence seconds
@@ -736,9 +852,15 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                                   }
                                 />
                               )}
-                            </div>
-                          ))}
-                        </fieldset>
+                            </fieldset>
+                            {l.kind !== "silence" && (
+                              <StoryCopyButton
+                                text={l.text}
+                                label="Copy line"
+                              />
+                            )}
+                          </div>
+                        ))}
                       </div>
                     </div>
                     <button onClick={() => setShowDiff(!showDiff)}>
@@ -808,6 +930,10 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                           />
                         </label>
                       </fieldset>
+                      <StoryCopyButton
+                        text={doc.adaptation.notes}
+                        label="Copy editorial notes"
+                      />
                       <div className="story-actions">
                         <select
                           aria-label="Restore revision"
@@ -849,20 +975,25 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                 {section === "Voices" && (
                   <>
                     <p className="story-muted">
-                      Assign a voice label, then import each recorded or
-                      generated take. Changing text, voice or delivery flags
-                      that take for replacement.
+                      Record or upload one take for each spoken segment. Takes
+                      play in manuscript order. Changing text, voice or delivery
+                      can make an existing take stale.
                     </p>
-                    <fieldset disabled={busy || scene.locked}>
-                      {scene.segments
-                        .filter((l) => l.kind !== "silence")
-                        .map((l) => (
-                          <article className="story-voice" key={l.id}>
-                            <div className="story-section-title">
-                              <code>{l.id}</code>
-                              <span className="story-badge">{l.kind}</span>
-                            </div>
-                            <p>{l.text}</p>
+                    {scene.segments
+                      .filter((l) => l.kind !== "silence")
+                      .map((l) => (
+                        <article className="story-voice" key={l.id}>
+                          <h3>{speakerName(l)}</h3>
+                          <p className="story-spoken-text">{l.text}</p>
+                          <StoryCopyButton
+                            text={l.text}
+                            label="Copy spoken text"
+                          />
+                          <fieldset
+                            disabled={
+                              busy || scene.locked || recordingLine === l.id
+                            }
+                          >
                             <div className="story-fields">
                               {l.kind === "dialogue" && (
                                 <label>
@@ -886,30 +1017,42 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                                   </select>
                                 </label>
                               )}
-                              <label>
-                                Voice
-                                <input
-                                  aria-label={`Voice ${l.id}`}
-                                  value={l.voice || ""}
-                                  placeholder={
-                                    doc.characters.find(
-                                      (c) => c.id === l.character_id,
-                                    )?.voice || "Your chosen voice"
-                                  }
-                                  onChange={(e) =>
-                                    editLine(l.id, "voice", e.target.value)
-                                  }
+                              <div>
+                                <label>
+                                  Voice
+                                  <input
+                                    aria-label={`Voice ${l.id}`}
+                                    value={l.voice || ""}
+                                    placeholder={
+                                      doc.characters.find(
+                                        (c) => c.id === l.character_id,
+                                      )?.voice || "Your chosen voice"
+                                    }
+                                    onChange={(e) =>
+                                      editLine(l.id, "voice", e.target.value)
+                                    }
+                                  />
+                                </label>
+                                <StoryCopyButton
+                                  text={l.voice}
+                                  label="Copy voice"
                                 />
-                              </label>
-                              <label>
-                                Emotion
-                                <input
-                                  value={l.emotion}
-                                  onChange={(e) =>
-                                    editLine(l.id, "emotion", e.target.value)
-                                  }
+                              </div>
+                              <div>
+                                <label>
+                                  Emotion
+                                  <input
+                                    value={l.emotion}
+                                    onChange={(e) =>
+                                      editLine(l.id, "emotion", e.target.value)
+                                    }
+                                  />
+                                </label>
+                                <StoryCopyButton
+                                  text={l.emotion}
+                                  label="Copy emotion"
                                 />
-                              </label>
+                              </div>
                               <label>
                                 Pause after (seconds)
                                 <input
@@ -937,63 +1080,92 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                                 placeholder="Quiet, trying to sound certain"
                               />
                             </label>
+                            <StoryCopyButton
+                              text={l.direction}
+                              label="Copy delivery direction"
+                            />
                             <div className="story-actions">
                               <label className="story-button">
                                 <Upload size={15} />
                                 {l.audio_asset_id
-                                  ? "Replace take"
-                                  : "Import take"}
+                                  ? "Replace with file"
+                                  : "Upload take"}
                                 <input
                                   aria-label={`Audio ${l.id}`}
                                   type="file"
-                                  accept=".wav,.mp3,.flac,.ogg,.m4a,.aac"
+                                  accept=".wav,.mp3,.flac,.ogg,.m4a,.aac,.webm"
                                   onChange={(e) => {
                                     upload(e.target.files[0], "audio", l.id);
                                     e.target.value = "";
                                   }}
                                 />
                               </label>
-                              {l.audio_asset_id && (
-                                <>
-                                  <audio
-                                    controls
-                                    src={media(l.audio_asset_id)}
-                                  />
-                                  <span>
-                                    {secs(
-                                      assets.find(
-                                        (a) => a.id === l.audio_asset_id,
-                                      )?.duration,
-                                    )}
-                                  </span>
-                                </>
-                              )}
+                              <button
+                                type="button"
+                                disabled={recordingLine !== null}
+                                onClick={() => setRecordingLine(l.id)}
+                              >
+                                Record take
+                              </button>
+                              <button type="button" disabled>
+                                Generate speech (not connected)
+                              </button>
                             </div>
-                          </article>
-                        ))}
-                    </fieldset>
+                          </fieldset>
+                          {recordingLine === l.id && !scene.locked && (
+                            <StoryRecorder
+                              lineId={l.id}
+                              busy={busy}
+                              onSave={(file) => upload(file, "audio", l.id)}
+                              onClose={() => setRecordingLine(null)}
+                            />
+                          )}
+                          {l.audio_asset_id && (
+                            <div className="story-actions">
+                              <audio controls src={media(l.audio_asset_id)} />
+                              <span>
+                                {secs(
+                                  assets.find((a) => a.id === l.audio_asset_id)
+                                    ?.duration,
+                                )}
+                              </span>
+                            </div>
+                          )}
+                        </article>
+                      ))}
                   </>
                 )}
                 {section === "Visuals" && (
                   <>
                     <p className="story-muted">
-                      Edit or copy a suggested prompt, then attach the generated image to that shot.
+                      Edit or copy a suggested prompt, then attach the generated
+                      image to that shot.
                     </p>
-                    <fieldset disabled={busy || scene.locked}>
-                      {scene.shots.map((shot) => (
-                        <article className="story-shot" key={shot.id}>
-                          {shot.image_asset_id ? (
-                            <img
-                              src={media(shot.image_asset_id)}
-                              alt={shot.title}
+                    {scene.shots.map((shot) => (
+                      <article className="story-shot" key={shot.id}>
+                        {shot.image_asset_id ? (
+                          <img
+                            src={media(shot.image_asset_id)}
+                            alt={shot.title}
+                          />
+                        ) : (
+                          <div className="story-image-placeholder">
+                            <ImageIcon />
+                            <span>Attach an illustration</span>
+                          </div>
+                        )}
+                        <div>
+                          <div className="story-actions">
+                            <StoryCopyButton
+                              text={shot.prompt}
+                              label="Copy prompt"
                             />
-                          ) : (
-                            <div className="story-image-placeholder">
-                              <ImageIcon />
-                              <span>Attach an illustration</span>
-                            </div>
-                          )}
-                          <div>
+                            <StoryCopyButton
+                              text={shot.title}
+                              label="Copy shot title"
+                            />
+                          </div>
+                          <fieldset disabled={busy || scene.locked}>
                             <label>
                               Shot title
                               <input
@@ -1008,27 +1180,25 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                                 }
                               />
                             </label>
-                            {shotCoverage(shot) && <p className="story-muted">{shotCoverage(shot)}</p>}
+                            {shotCoverage(shot) && (
+                              <p className="story-muted">
+                                {shotCoverage(shot)}
+                              </p>
+                            )}
                             <label>
                               Image prompt
                               <textarea
                                 aria-label={`Prompt ${shot.id}`}
                                 value={shot.prompt}
                                 onChange={(e) => {
-                                  setCopiedShot(null);
                                   editScene((s) => {
-                                    s.shots.find((v) => v.id === shot.id).prompt = e.target.value;
+                                    s.shots.find(
+                                      (v) => v.id === shot.id,
+                                    ).prompt = e.target.value;
                                   });
                                 }}
                               />
                             </label>
-                            <button type="button" disabled={!shot.prompt.trim()}
-                              onClick={() => act(async () => {
-                                await navigator.clipboard.writeText(shot.prompt);
-                                setCopiedShot(shot.id);
-                              })}>
-                              {copiedShot === shot.id ? "Copied" : "Copy prompt"}
-                            </button>
                             <div className="story-fields">
                               {["timing", "fit", "motion"].map((key) => (
                                 <label key={key}>
@@ -1160,34 +1330,35 @@ export function StoryStudio({ apiBase = "", preparation = false }) {
                                 Remove shot
                               </button>
                             </div>
-                          </div>
-                        </article>
-                      ))}
-                      <button
-                        onClick={() =>
-                          editScene((s) =>
-                            s.shots.push({
-                              id: id("shot"),
-                              title: `Shot ${s.shots.length + 1}`,
-                              prompt: "",
-                              image_asset_id: null,
-                              timing: "auto",
-                              start: 0,
-                              duration: null,
-                              start_segment_id: null,
-                              end_segment_id: null,
-                              fit: "cover",
-                              motion: "still",
-                              fade_in: 0,
-                              fade_out: 0,
-                            }),
-                          )
-                        }
-                      >
-                        <Plus size={16} />
-                        Add shot
-                      </button>
-                    </fieldset>
+                          </fieldset>
+                        </div>
+                      </article>
+                    ))}
+                    <button
+                      disabled={busy || scene.locked}
+                      onClick={() =>
+                        editScene((s) =>
+                          s.shots.push({
+                            id: id("shot"),
+                            title: `Shot ${s.shots.length + 1}`,
+                            prompt: "",
+                            image_asset_id: null,
+                            timing: "auto",
+                            start: 0,
+                            duration: null,
+                            start_segment_id: null,
+                            end_segment_id: null,
+                            fit: "cover",
+                            motion: "still",
+                            fade_in: 0,
+                            fade_out: 0,
+                          }),
+                        )
+                      }
+                    >
+                      <Plus size={16} />
+                      Add shot
+                    </button>
                   </>
                 )}
                 {section === "Timeline" && (
